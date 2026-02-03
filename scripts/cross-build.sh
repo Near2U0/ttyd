@@ -5,9 +5,13 @@
 #
 set -eo pipefail
 
-CROSS_ROOT="${CROSS_ROOT:-/opt/cross}"
-STAGE_ROOT="${STAGE_ROOT:-/opt/stage}"
-BUILD_ROOT="${BUILD_ROOT:-/opt/build}"
+cur_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+echo "=== Cross build ttyd  $cur_dir ==="
+
+CROSS_ROOT="${CROSS_ROOT:-$cur_dir/opt/cross}"
+STAGE_ROOT="${STAGE_ROOT:-$cur_dir/opt/stage}"
+BUILD_ROOT="${BUILD_ROOT:-$cur_dir/opt/build}"
 BUILD_TARGET="${BUILD_TARGET:-x86_64}"
 
 ZLIB_VERSION="${ZLIB_VERSION:-1.3.1}"
@@ -146,7 +150,12 @@ build() {
     echo "=== Installing toolchain ${ALIAS} (${TARGET})..."
 
     mkdir -p "${CROSS_ROOT}" && export PATH="${PATH}:${CROSS_ROOT}/bin"
-    curl -fSsLo- "${MUSL_CC_URL}/${TARGET}-cross.tgz" | tar xz -C "${CROSS_ROOT}" --strip-components=${COMPONENTS}
+    if [ "$ALIAS" = "jz" ]; then
+        # jz use custom toolchain
+        curl -fSsLo- "http://192.168.2.13:8082/d/jenkins/binary/AD100/mips-xburst2-gcc1210-uclibc-ng1050.tar.gz" | tar xz -C "${CROSS_ROOT}" --strip-components=${COMPONENTS}
+    else  
+        curl -fSsLo- "${MUSL_CC_URL}/${TARGET}-cross.tgz" | tar xz -C "${CROSS_ROOT}" --strip-components=${COMPONENTS}
+    fi
 
     echo "=== Building target ${ALIAS} (${TARGET})..."
 
@@ -185,6 +194,9 @@ case ${BUILD_TARGET} in
         ;;
     win32)
         build x86_64-w64-mingw32 "${BUILD_TARGET}"
+        ;;
+    jz)
+        build mips-linux-gnu "${BUILD_TARGET}"
         ;;
     *)
         echo "unknown cross target: ${BUILD_TARGET}" && exit 1
